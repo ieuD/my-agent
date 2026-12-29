@@ -1,0 +1,5 @@
+[
+ {"input":{"request":"Add a Fahrenheit-to-Celsius HTTP endpoint."},"reply":"feature","expected":{"output":{"category":"feature"},"evidence":["/request"]}},
+ {"input":{"request":"Fix the existing conversion endpoint returning -32 instead of 32 for zero Celsius."},"reply":"bugfix","expected":{"output":{"category":"bugfix"},"evidence":["/request"]}},
+ {"input":{"request":"Change the API."},"reply":"not enough information","expected":{"output":{"category":"clarify"},"evidence":["/request"]}}
+]

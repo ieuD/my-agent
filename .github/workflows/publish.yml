@@ -1,0 +1,47 @@
+name: Publish agent
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      IMAGE: ghcr.io/ieud/my-agent
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Sign in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Test and publish a single Linux manifest
+        run: |
+          set -euo pipefail
+          docker buildx build --platform linux/amd64 --network=none \
+            --provenance=false --sbom=false --tag "$IMAGE:sha-$GITHUB_SHA" \
+            --metadata-file "$RUNNER_TEMP/image.json" --push .
+          digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/image.json")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools inspect --raw "$IMAGE@$digest" |
+            jq -e '.schemaVersion == 2 and has("config") and has("layers") and (has("manifests") | not)'
+          jq -cj --arg image "$IMAGE@$digest" '.image=$image' agent.json > package.json
+          echo "### $IMAGE@$digest" >> "$GITHUB_STEP_SUMMARY"
+          echo "### $IMAGE@$digest"
+          echo "::notice title=OpenSight image::$IMAGE@$digest"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: opensight-agent
+          path: package.json
+          if-no-files-found: error
+      - name: Sign out
+        if: always()
+        run: docker logout ghcr.io
